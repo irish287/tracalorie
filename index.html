@@ -1,406 +1,302 @@
 <!DOCTYPE html>
-<html lang="en" class="antialiased dark">
+<html lang="en" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta id="themeColorMeta" name="theme-color" content="#0b1116">
-    <title>Tracalorie — AI Meal Calorie Scanner</title>
-    <!-- Pre-paint theme loader (prevents flash) -->
-    <script>
-        (function() {
-            try {
-                var raw = localStorage.getItem('nutrisnap_settings_v1');
-                var s = raw ? JSON.parse(raw) : {};
-                var theme = s.theme || 'dark';
-                var meta = document.getElementById('themeColorMeta');
-                if (theme === 'light') {
-                    document.documentElement.classList.remove('dark');
-                    if (meta) meta.setAttribute('content', '#f8fafc');
-                } else {
-                    document.documentElement.classList.add('dark');
-                    if (meta) meta.setAttribute('content', '#0b1116');
-                }
-            } catch (_) {}
-        })();
-    </script>
-    <!-- Tailwind CSS -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1116" />
+    <title>Tracalorie — AI Calorie Scanner</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Barcode Scanner (html5-qrcode) -->
-    <script src="https://unpkg.com/html5-qrcode"></script>
-
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
                     colors: {
-                        emerald: {
-                            50: '#ecfdf5',
-                            100: '#d1fae5',
-                            400: '#34d399',
-                            500: '#10b981',
-                            600: '#059669',
-                            700: '#047857',
-                        },
-                        night: {
-                            bg: '#0b1116',
-                            card: '#121b22',
-                            elevated: '#18242e',
-                            border: '#1f2e3a'
-                        }
+                        night: { bg: '#0b1116', card: '#121b22', elevated: '#18242e', border: '#1f2e3a' }
                     }
                 }
             }
         }
     </script>
-
     <style>
-        body {
-            background-color: #f8fafc;
-            color: #0f172a;
-            -webkit-tap-highlight-color: transparent;
-        }
-        html.dark body {
-            background-color: #0b1116;
-            color: #f1f5f9;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in {
-            animation: fadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        @keyframes scanLine {
-            0% { top: 0%; opacity: 0.85; }
-            50% { top: 96%; opacity: 1; }
-            100% { top: 0%; opacity: 0.85; }
-        }
-        .scan-line {
-            animation: scanLine 2.2s ease-in-out infinite;
-        }
-        #barcodeReader video {
-            border-radius: 1rem;
-            object-fit: cover;
-        }
-        .ring-progress {
-            transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.3s ease, opacity 0.25s ease;
-        }
-        html.dark .ring-glow {
-            filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.45));
-        }
-        html.dark .ring-glow-over {
-            filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.45));
-        }
-        .safe-bottom {
-            padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-        }
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
+        body { background-color: #0b1116; color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+        .ring-progress { transition: stroke-dashoffset 0.55s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.25s ease; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col font-sans pb-28 transition-colors duration-200">
+<body class="min-h-screen flex flex-col font-sans pb-24">
 
-    <!-- Header (compact) -->
-    <header class="sticky top-0 z-30 bg-white/85 dark:bg-[#0e161c]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
-        <div class="max-w-lg mx-auto px-3.5 h-14 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 dark:from-[#122624] dark:to-[#0f1c22] dark:border dark:border-emerald-400/40 flex items-center justify-center text-white dark:text-emerald-400 shadow-sm shadow-emerald-500/20 dark:shadow-[0_0_16px_rgba(16,185,129,0.28)] shrink-0">
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-[#0e161c]/90 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
                     <i data-lucide="scan-line" class="w-4 h-4"></i>
                 </div>
-                <div class="min-w-0">
-                    <h1 class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white leading-none">Tracalorie</h1>
-                    <p class="text-[10px] font-medium text-slate-500 dark:text-emerald-400/80 mt-0.5 leading-none">AI Calorie Scanner</p>
+                <div>
+                    <h1 class="text-base font-extrabold text-white leading-none">Tracalorie</h1>
+                    <p class="text-[10px] font-medium text-emerald-400/80 mt-0.5 leading-none">Fresh Build · Health Bridge Ready</p>
                 </div>
             </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-                <!-- Calculator / Goal Pill (no longer duplicates 2,200 kcal) -->
-                <button id="editGoalBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/20 border border-emerald-200/80 dark:border-emerald-500/30 transition text-[11px] font-bold text-emerald-700 dark:text-emerald-300 active:scale-95" title="Open Calorie Calculator">
-                    <i data-lucide="target" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
-                    <span id="headerGoalText">Edit Goal</span>
-                </button>
-                <!-- Light / Dark Theme Toggle -->
-                <button id="themeToggleBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-night-elevated dark:hover:bg-slate-700/80 text-slate-600 dark:text-amber-300 border border-transparent dark:border-night-border flex items-center justify-center transition active:scale-95" aria-label="Toggle dark mode" title="Switch Light / Dark theme">
-                    <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
-                    <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
-                </button>
-                <!-- Settings Button -->
-                <button id="openSettingsBtn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-night-elevated dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 border border-transparent dark:border-night-border flex items-center justify-center transition active:scale-95" aria-label="App Settings">
-                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-                </button>
-            </div>
+            <button id="editGoalBtn" class="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+                <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                <span id="goalHeaderLabel">2,200 kcal</span>
+            </button>
         </div>
     </header>
 
-    <!-- Main Content (tight vertical rhythm so Favorites fits above the fold) -->
-    <main class="flex-1 w-full max-w-lg mx-auto px-3.5 pt-3 space-y-3">
+    <main class="flex-1 w-full max-w-lg mx-auto px-4 pt-3 space-y-3">
 
-        <!-- Toast / Notification Banner (positioned above sticky bottom bar) -->
-        <div id="toastBanner" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 text-xs font-bold shadow-lg flex items-center gap-2 whitespace-nowrap animate-fade-in">
-            <i id="toastIcon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-slate-950"></i>
-            <span id="toastMessage">Saved to daily log</span>
-        </div>
+        <!-- Toast -->
+        <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold shadow-lg whitespace-nowrap"></div>
 
-        <!-- Compact Date Navigation Bar -->
-        <div class="flex items-center justify-between bg-white dark:bg-night-card rounded-2xl px-2 py-1.5 shadow-sm border border-slate-200/70 dark:border-night-border">
-            <button id="prevDayBtn" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-night-elevated text-slate-600 dark:text-slate-300 transition active:scale-95" aria-label="Previous day">
+        <!-- Date Bar -->
+        <div class="flex items-center justify-between bg-night-card rounded-2xl px-2 py-1.5 border border-night-border">
+            <button id="prevDayBtn" class="p-1.5 rounded-xl hover:bg-night-elevated text-slate-300" aria-label="Previous day">
                 <i data-lucide="chevron-left" class="w-4 h-4"></i>
             </button>
-            <div class="flex items-center justify-center gap-2 min-w-0">
-                <p id="selectedDateLabel" class="text-sm font-extrabold text-slate-900 dark:text-white leading-none">Today</p>
-                <span id="selectedDateDot" class="text-slate-300 dark:text-slate-600 text-xs">·</span>
-                <p id="selectedDateSub" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-none truncate">--</p>
-                <span id="shiftModeBadge" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/30 shrink-0">Reset 4am</span>
-            </div>
-            <button id="nextDayBtn" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-night-elevated text-slate-600 dark:text-slate-300 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none" aria-label="Next day">
+            <p id="dateLabel" class="text-sm font-extrabold text-white">Today</p>
+            <button id="nextDayBtn" class="p-1.5 rounded-xl hover:bg-night-elevated text-slate-300 disabled:opacity-30" aria-label="Next day">
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
         </div>
 
-        <!-- Daily Progress Card (Shrinking Ring + Weekly Bank + Aligned Macro Bars + Water) -->
-        <section class="bg-white dark:bg-night-card rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-night-border">
+        <!-- Daily Progress Card -->
+        <section class="bg-night-card rounded-2xl p-4 border border-night-border space-y-4">
             <div class="flex items-center justify-between gap-3">
-                <!-- Left side: Eaten / Goal / Burned / Bank breakdown -->
-                <div class="space-y-2 flex-1 min-w-0">
-                    <div>
-                        <p id="intakeHeading" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Today's Summary</p>
-                        <div class="flex items-baseline gap-1.5 mt-0.5">
-                            <span id="dailyCaloriesTotal" class="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">0</span>
-                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">eaten</span>
-                        </div>
+                <div class="space-y-1.5 flex-1">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Summary</p>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="eatenDisplay" class="text-2xl font-extrabold text-white tabular-nums">0</span>
+                        <span class="text-xs text-slate-400">eaten</span>
                     </div>
-
-                    <div class="space-y-1 text-xs">
-                        <div class="flex items-center justify-between">
-                            <span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-500"></span> Goal
-                            </span>
-                            <span id="dailyGoalDisplay" class="font-bold text-slate-800 dark:text-slate-200 tabular-nums">2,200 kcal</span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-orange-400"></span> Burned
-                            </span>
-                            <span id="dailyBurnedDisplay" class="font-bold text-orange-600 dark:text-orange-400 tabular-nums">+0 kcal</span>
-                        </div>
-                        <button id="weeklyBankRow" type="button" class="w-full flex items-center justify-between pt-0.5 text-left group">
-                            <span class="text-slate-500 dark:text-slate-400 group-hover:text-violet-600 dark:group-hover:text-violet-300 flex items-center gap-1.5 transition">
-                                <span class="w-2 h-2 rounded-full bg-violet-500 dark:bg-violet-400"></span> Week Bank
-                            </span>
-                            <span id="weeklyBankDisplay" class="font-bold text-violet-600 dark:text-violet-300 tabular-nums">0 kcal</span>
-                        </button>
+                    <div class="space-y-1 text-xs pt-1">
+                        <div class="flex justify-between"><span class="text-slate-400">Goal</span><span id="goalDisplay" class="font-bold text-slate-200 tabular-nums">2,200 kcal</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Burned</span><span id="burnedDisplay" class="font-bold text-orange-400 tabular-nums">+0 kcal</span></div>
                     </div>
                 </div>
-
-                <!-- Right side: Circular Calories Left Ring (starts FULL, shrinks as you eat) -->
                 <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
                     <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
-                        <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" class="text-slate-100 dark:text-slate-800" stroke-width="10" />
-                        <circle id="calorieRingProgress" class="ring-progress ring-glow" cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0" />
+                        <circle cx="60" cy="60" r="50" fill="none" stroke="#1e293b" stroke-width="10" />
+                        <circle id="ringCircle" class="ring-progress" cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0" />
                     </svg>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-1.5">
-                        <span id="ringCaloriesLeft" class="text-[22px] font-extrabold text-slate-900 dark:text-white leading-none tabular-nums">2,200</span>
-                        <span id="ringCaloriesLabel" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-1">Cal left</span>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span id="ringLeftVal" class="text-[22px] font-extrabold text-white leading-none tabular-nums">2,200</span>
+                        <span id="ringLeftLabel" class="text-[10px] font-semibold text-slate-400 mt-1">Cal left</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Colored Macro Progress Bars (clean balanced headers) -->
-            <div class="grid grid-cols-3 gap-3 mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800/80">
+            <!-- Macro Bars -->
+            <div class="grid grid-cols-3 gap-3 pt-3 border-t border-slate-800/80">
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Protein</p>
-                    <p class="text-xs font-extrabold text-slate-800 dark:text-white tabular-nums leading-none"><span id="dailyProteinTotal">0</span><span class="text-[10px] font-medium text-slate-400">/<span id="dailyProteinGoal">165</span>g</span></p>
-                    <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-1.5 overflow-hidden">
-                        <div id="dailyProteinBar" class="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
-                    </div>
-                    <p class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 leading-none">Daily min</p>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Protein</p>
+                    <p class="text-xs font-extrabold text-white tabular-nums mt-0.5"><span id="pVal">0</span><span class="text-slate-400 font-medium">/<span id="pGoal">165</span>g</span></p>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden"><div id="pBar" class="h-full bg-emerald-400 rounded-full" style="width:0%"></div></div>
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Carbs</p>
-                    <p class="text-xs font-extrabold text-slate-800 dark:text-white tabular-nums leading-none"><span id="dailyCarbsTotal">0</span><span class="text-[10px] font-medium text-slate-400">/<span id="dailyCarbsGoal">220</span>g</span></p>
-                    <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-1.5 overflow-hidden">
-                        <div id="dailyCarbsBar" class="h-full bg-sky-500 dark:bg-sky-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
-                    </div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Carbs</p>
+                    <p class="text-xs font-extrabold text-white tabular-nums mt-0.5"><span id="cVal">0</span><span class="text-slate-400 font-medium">/<span id="cGoal">220</span>g</span></p>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden"><div id="cBar" class="h-full bg-sky-400 rounded-full" style="width:0%"></div></div>
                 </div>
                 <div>
-                    <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Fat</p>
-                    <p class="text-xs font-extrabold text-slate-800 dark:text-white tabular-nums leading-none"><span id="dailyFatTotal">0</span><span class="text-[10px] font-medium text-slate-400">/<span id="dailyFatGoal">61</span>g</span></p>
-                    <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-1.5 overflow-hidden">
-                        <div id="dailyFatBar" class="h-full bg-amber-500 dark:bg-amber-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
-                    </div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Fat</p>
+                    <p class="text-xs font-extrabold text-white tabular-nums mt-0.5"><span id="fVal">0</span><span class="text-slate-400 font-medium">/<span id="fGoal">61</span>g</span></p>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden"><div id="fBar" class="h-full bg-amber-400 rounded-full" style="width:0%"></div></div>
                 </div>
             </div>
 
-            <!-- Water Intake Tracker -->
-            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+            <!-- Water -->
+            <div class="pt-3 border-t border-slate-800/80">
                 <div class="flex items-center justify-between mb-1.5">
-                    <button id="waterGoalEditTrigger" type="button" class="flex items-center gap-1.5 group">
-                        <i data-lucide="droplets" class="w-3.5 h-3.5 text-sky-500 dark:text-sky-400"></i>
-                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Water</span>
-                        <span class="text-xs font-semibold text-slate-400 group-hover:text-sky-500 tabular-nums transition"><span id="waterTotalDisplay">0</span> / <span id="waterGoalDisplay">2,500</span> mL</span>
-                    </button>
-                    <div class="flex items-center gap-1">
-                        <button id="waterMinusBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-night-elevated dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold transition active:scale-95" aria-label="Subtract 250 mL">-250</button>
-                        <button id="waterAdd250Btn" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30 text-[11px] font-bold transition active:scale-95">+250</button>
-                        <button id="waterAdd500Btn" class="px-2 py-1 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold transition active:scale-95">+500</button>
+                    <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5"><i data-lucide="droplets" class="w-3.5 h-3.5 text-sky-400"></i> Water <span id="waterText" class="text-slate-400 font-semibold tabular-nums">0 / 2,500 mL</span></span>
+                    <div class="flex gap-1">
+                        <button onclick="addWater(-250)" class="px-2 py-1 rounded-lg bg-night-elevated text-slate-300 text-[11px] font-bold">-250</button>
+                        <button onclick="addWater(250)" class="px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[11px] font-bold">+250</button>
+                        <button onclick="addWater(500)" class="px-2 py-1 rounded-lg bg-sky-500 text-white text-[11px] font-bold">+500</button>
                     </div>
                 </div>
-                <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div id="waterProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-300 ease-out" style="width: 0%;"></div>
-                </div>
-            </div>
-
-            <!-- Goal Weight & Timeline Row -->
-            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
-                <div class="flex items-center justify-between gap-2 mb-1.5">
-                    <button id="openWeightGoalBtn" type="button" class="flex items-center gap-1.5 min-w-0 group text-left">
-                        <i data-lucide="scale" class="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0"></i>
-                        <span id="weightSummaryText" class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">94 → 86 kg</span>
-                        <span id="weightEtaBadge" class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/30 px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0">Est. --</span>
-                    </button>
-                    <button id="openWeighInBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30 text-[11px] font-bold transition active:scale-95 whitespace-nowrap shrink-0">
-                        + Weigh-In
-                    </button>
-                </div>
-                <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div id="weightProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
-                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="waterBar" class="h-full bg-sky-400 rounded-full transition-all" style="width:0%"></div></div>
             </div>
         </section>
 
-        <!-- Forward-Looking AI Banner: What Can I Eat? (unclipped, clean 2-line wrap) -->
-        <button id="openCoachBtn" class="w-full bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 dark:from-[#0f1f1d] dark:via-[#122026] dark:to-[#0f2c24] border border-transparent dark:border-emerald-500/30 hover:border-emerald-400/50 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-2.5 transition active:scale-[0.99]">
-            <div class="flex items-center gap-2.5 text-left min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
-                    <i data-lucide="wand-sparkles" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0">
-                    <p class="font-extrabold text-[13px] leading-tight">What can I eat right now?</p>
-                    <p id="coachBannerSub" class="text-[11px] leading-snug text-slate-300 mt-0.5">2,200 kcal &amp; 165g P left — snap menu or fridge</p>
-                </div>
-            </div>
-            <span class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold whitespace-nowrap shrink-0">Ask AI</span>
-        </button>
-
-        <!-- Daily Activity / Calories Burned Card -->
-        <section class="bg-white dark:bg-night-card rounded-2xl p-3.5 shadow-sm border border-slate-200/70 dark:border-night-border space-y-2.5">
+        <!-- Activity & Health Bridge Sync -->
+        <section class="bg-night-card rounded-2xl p-3.5 border border-night-border space-y-2.5">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-orange-500 dark:text-orange-400 flex items-center justify-center">
-                        <i data-lucide="flame" class="w-4 h-4"></i>
-                    </div>
+                    <div class="w-7 h-7 rounded-lg bg-orange-500/15 text-orange-400 flex items-center justify-center"><i data-lucide="flame" class="w-4 h-4"></i></div>
                     <div>
-                        <h2 class="text-sm font-bold text-slate-900 dark:text-white leading-none">Activity &amp; Workouts</h2>
-                        <p id="activitySummarySub" class="text-[11px] font-medium text-slate-400 mt-0.5">0 kcal burned</p>
+                        <h2 class="text-sm font-bold text-white leading-none">Activity &amp; Health Sync</h2>
+                        <p id="activitySub" class="text-[11px] text-slate-400 mt-0.5">0 kcal burned</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button id="syncHealthBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30 text-xs font-bold transition active:scale-95 flex items-center gap-1" title="Sync steps & active calories from Health Connect / Apple Health">
-                        <i id="syncHealthIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                        <span id="syncHealthBtnText">Sync</span>
+                <div class="flex gap-1.5">
+                    <button id="syncHealthBtn" onclick="syncHealthBridgeData()" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1 active:scale-95 transition">
+                        <i id="syncIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span id="syncBtnText">Sync</span>
                     </button>
-                    <button id="openActivityModalBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-orange-700 dark:text-orange-300 border border-orange-200/70 dark:border-orange-500/30 text-xs font-bold transition active:scale-95 flex items-center gap-1">
-                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Log
-                    </button>
+                    <button onclick="openActivityModal()" class="px-2.5 py-1.5 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 text-xs font-bold active:scale-95 transition">+ Log</button>
                 </div>
             </div>
-            <div id="activityLogList" class="space-y-2 hidden">
-                <!-- Logged activities populated dynamically -->
-            </div>
+            <div id="activityList" class="space-y-1.5"></div>
         </section>
 
-        <!-- Saved Favorites / Quick Add Section (cleanly visible above bottom dock!) -->
-        <section id="favoritesSection" class="bg-white dark:bg-night-card rounded-2xl p-3.5 shadow-sm border border-slate-200/70 dark:border-night-border space-y-2.5">
+        <!-- Ask AI / Quick Estimate -->
+        <section class="bg-night-card rounded-2xl p-4 border border-night-border space-y-3">
             <div class="flex items-center justify-between">
-                <div class="flex items-center gap-1.5">
-                    <i data-lucide="star" class="w-4 h-4 text-amber-500 fill-amber-400"></i>
-                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Favorites (1-Tap Add)</h2>
-                </div>
-                <button id="manageFavsBtn" class="text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">Manage</button>
+                <h2 class="text-sm font-bold text-white flex items-center gap-1.5"><i data-lucide="wand-sparkles" class="w-4 h-4 text-emerald-400"></i> Ask AI / Log Meal</h2>
+                <button onclick="openManualMealModal()" class="text-xs font-bold text-emerald-400">+ Manual</button>
             </div>
-            <div id="favoritesList" class="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar -mx-0.5 px-0.5">
-                <!-- Populated dynamically -->
+            <div class="flex gap-2">
+                <input id="aiMealInput" type="text" placeholder="e.g., chicken and cheese, or Guzman y Gomez" class="flex-1 px-3.5 py-2.5 rounded-xl bg-night-elevated border border-night-border text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+                <button id="aiEstimateBtn" onclick="runAiEstimate()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shrink-0 active:scale-95 transition">Estimate</button>
             </div>
-            <p id="emptyFavsHint" class="hidden text-xs text-slate-400">Tap the star icon on any logged meal below to save it here for 1-tap logging.</p>
+            <div id="aiOutput" class="hidden space-y-2 pt-1"></div>
         </section>
 
-        <!-- Scanner / Capture Card -->
-        <section id="scannerSection" class="bg-white dark:bg-night-card rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-night-border space-y-3.5">
+        <!-- Favorites -->
+        <section class="bg-night-card rounded-2xl p-3.5 border border-night-border space-y-2">
             <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Scan a Meal</h2>
-                    <span id="scanModePill" class="hidden text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">Nutrition Label</span>
-                </div>
-                <button id="clearImageBtn" class="hidden text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-500 transition flex items-center gap-1">
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i> Clear
-                </button>
+                <h2 class="text-sm font-bold text-white flex items-center gap-1.5"><i data-lucide="star" class="w-4 h-4 text-amber-400 fill-amber-400"></i> Favorites (1-Tap Add)</h2>
             </div>
+            <div id="favList" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </section>
 
-            <!-- Hidden File Inputs -->
-            <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
-            <input type="file" id="galleryInput" accept="image/*" class="hidden">
-            <input type="file" id="labelCameraInput" accept="image/*" capture="environment" class="hidden">
-
-            <!-- Empty Dropzone / Capture Buttons -->
-            <div id="uploadPrompt" class="border-2 border-dashed border-slate-200 dark:border-slate-700/80 rounded-2xl p-4 text-center bg-slate-50/70 dark:bg-night-elevated/60">
-                <div class="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-2.5">
-                    <i data-lucide="camera" class="w-5 h-5"></i>
-                </div>
-                <h3 class="text-sm font-bold text-slate-800 dark:text-white">Snap your plate or nutrition label</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4 max-w-[270px] mx-auto">Add notes like "half a bag", speak your meal, or scan Aussie kJ panels.</p>
-
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <button id="takePhotoBtn" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-sm shadow-emerald-600/25 transition active:scale-95">
-                        <i data-lucide="camera" class="w-4 h-4"></i>
-                        Take Photo
-                    </button>
-                    <button id="uploadGalleryBtn" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-night-card dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-night-border text-sm font-semibold transition active:scale-95">
-                        <i data-lucide="image" class="w-4 h-4"></i>
-                        Gallery
-                    </button>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 mt-2">
-                    <button id="openManualMealBtn" class="inline-flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-night-card dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 border border-transparent dark:border-night-border text-[11px] font-bold transition active:scale-95">
-                        <i data-lucide="mic" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                        Type / Speak
-                    </button>
-                    <button id="openBarcodeBtn" class="inline-flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-night-card dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 border border-transparent dark:border-night-border text-[11px] font-bold transition active:scale-95">
-                        <i data-lucide="scan-barcode" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                        Barcode
-                    </button>
-                    <button id="scanLabelBtn" class="inline-flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-night-card dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 border border-transparent dark:border-night-border text-[11px] font-bold transition active:scale-95">
-                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                        kJ Label
-                    </button>
-                </div>
+        <!-- Meal Log -->
+        <section class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-sm font-bold text-white">Logged Meals</h2>
+                <button id="clearDayBtn" onclick="clearSelectedDay()" class="hidden text-xs font-semibold text-slate-400 hover:text-rose-400">Clear day</button>
             </div>
+            <div id="mealLogList" class="space-y-2"></div>
+        </section>
+    </main>
 
-            <!-- Image Preview & Scanning Overlay -->
-            <div id="previewContainer" class="hidden relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3]">
-                <img id="mealPreviewImg" src="" alt="Meal preview" class="w-full h-full object-cover">
+    <!-- Modals -->
+    <div id="modalRoot"></div>
 
-                <div id="scanningOverlay" class="hidden absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-4">
-                    <div class="absolute left-0 right-0 h-0.5 bg-emerald-400 shadow-[0_0_12px_2px_rgba(52,211,153,0.9)] scan-line"></div>
-                    <div class="w-12 h-12 rounded-full border-4 border-emerald-500/30 border-t-emerald-400 animate-spin mb-3"></div>
-                    <p id="scanningOverlayTitle" class="text-sm font-bold tracking-wide">Analyzing your meal...</p>
-                    <p id="scanningOverlaySub" class="text-xs text-slate-300 mt-1">Identifying foods &amp; estimating portions</p>
-                </div>
-            </div>
+    <script>
+        const GEMINI_URL = '/api/gemini';
+        const KEY_LOGS = 'nutrisnap_daily_logs_v1';
+        const KEY_GOAL = 'nutrisnap_calorie_goal_v1';
+        const KEY_PROFILE = 'nutrisnap_calc_profile_v1';
+        const KEY_FAVS = 'nutrisnap_favorites_v1';
+        const KEY_WATER = 'nutrisnap_water_v1';
+        const KEY_ACTS = 'nutrisnap_activities_v1';
+        const RING_C = 2 * Math.PI * 50;
 
-            <!-- Optional Note
+        const readJSON = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch { return fb; } };
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        const todayKey = () => new Date().toLocaleDateString('en-CA');
+
+        let selectedDate = todayKey();
+        let dailyGoal = Math.max(500, parseInt(localStorage.getItem(KEY_GOAL) || '2200', 10) || 2200);
+        let profile = readJSON(KEY_PROFILE, { proteinGoal: 165, carbsGoal: 220, fatGoal: 61 });
+        let mealLogs = readJSON(KEY_LOGS, []);
+        let activityLogs = readJSON(KEY_ACTS, []);
+        let waterByDate = readJSON(KEY_WATER, {});
+        let favorites = readJSON(KEY_FAVS, [{ id: 'fav_gf', name: '3 GF Weet-Bix & Milk', calories: 245, protein: 9, carbs: 39, fat: 6 }]);
+        let isSyncing = false;
+        let toastT = null;
+
+        function toast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastT);
+            toastT = setTimeout(() => el.classList.add('hidden'), 3000);
+        }
+
+        function saveAll() {
+            localStorage.setItem(KEY_LOGS, JSON.stringify(mealLogs));
+            localStorage.setItem(KEY_ACTS, JSON.stringify(activityLogs));
+            localStorage.setItem(KEY_WATER, JSON.stringify(waterByDate));
+            localStorage.setItem(KEY_FAVS, JSON.stringify(favorites));
+            localStorage.setItem(KEY_GOAL, String(dailyGoal));
+        }
+
+        function shiftDay(delta) {
+            const d = new Date(selectedDate + 'T12:00:00');
+            d.setDate(d.getDate() + delta);
+            const next = d.toLocaleDateString('en-CA');
+            if (next > todayKey()) return;
+            selectedDate = next;
+            render();
+        }
+
+        function addWater(ml) {
+            waterByDate[selectedDate] = Math.max(0, (waterByDate[selectedDate] || 0) + ml);
+            saveAll();
+            render();
+        }
+
+        // --- Fixed Median / GoNative Health Bridge Sync ---
+        async function getHealthBridge(timeoutMs = 1500) {
+            const pick = () => {
+                const root = window.median || window.gonative || {};
+                const bridge = root.healthBridge || root.healthbridge || window.healthBridge || window.healthbridge || null;
+                return { root, bridge };
+            };
+            let found = pick();
+            if (found.bridge && typeof found.bridge.getData === 'function') return found;
+
+            const start = Date.now();
+            while (Date.now() - start < timeoutMs) {
+                await new Promise(r => setTimeout(r, 150));
+                found = pick();
+                if (found.bridge && typeof found.bridge.getData === 'function') return found;
+            }
+            return found;
+        }
+
+        async function syncHealthBridgeData() {
+            if (isSyncing) return;
+            isSyncing = true;
+            const btn = document.getElementById('syncHealthBtn');
+            const txt = document.getElementById('syncBtnText');
+            const icon = document.getElementById('syncIcon');
+            btn.disabled = true;
+            txt.textContent = '...';
+            if (icon) icon.classList.add('animate-spin');
+
+            try {
+                const { root, bridge } = await getHealthBridge(1500);
+                if (!bridge || typeof bridge.getData !== 'function') {
+                    const keys = Object.keys(root || {}).filter(k => /health|bridge/i.test(k)).join(', ');
+                    toast(keys ? `Found [${keys}], getData missing` : `No bridge (median:${!!window.median}, gonative:${!!window.gonative})`);
+                    return;
+                }
+
+                let dataTypes = ['steps', 'activeEnergy'];
+                if (typeof bridge.requestPermissions === 'function') {
+                    try {
+                        const perm = await bridge.requestPermissions(dataTypes);
+                        if (perm && Array.isArray(perm.granted)) {
+                            if (perm.granted.length === 0) { toast('Permission declined — check Health Connect'); return; }
+                            dataTypes = perm.granted;
+                        } else if (Array.isArray(perm)) {
+                            if (perm.length === 0) { toast('Permission declined — check Health Connect'); return; }
+                            dataTypes = perm;
+                        }
+                    } catch (_) {}
+                }
+
+                const startObj = new Date(selectedDate + 'T00:00:00');
+                const endObj = new Date(startObj.getTime() + 86400000);
+                const result = await bridge.getData({
+                    dataTypes,
+                    startDate: startObj.toISOString(),
+                    endDate: endObj.toISOString(),
+                    bucket: 'day'
+                });
+
+                const data = (result && result.data && typeof result.data === 'object') ? result.data : (result || {});
+                const sumMetric = (val) => {
+                    if (typeof val === 'number') return val;
+                    if (!Array.is
