@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta id="themeColorMeta" name="theme-color" content="#0b1116">
+    <link rel="manifest" href="/manifest.json">
+    <title>Tracalorie — AI Calorie & Macro Tracker</title>
+    <script>
+        (function() {
+            try {
+                var raw = localStorage.getItem('nutrisnap_settings_v1');
+                var s = raw ? JSON.parse(raw) : {};
+                var isLight = s.theme === 'light';
+                document.documentElement.classList.toggle('dark', !isLight);
+                var m = document.getElementById('themeColorMeta');
+                if (m) m.setAttribute('content', isLight ? '#f8fafc' : '#0b1116');
+            } catch (_) {}
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        night: { bg: '#0b1116', card: '#121b22', elevated: '#18242e', border: '#1f2e3a' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f8fafc; color: #0f172a; -webkit-tap-highlight-color: transparent; }
+        html.dark body { background-color: #0b1116; color: #f1f5f9; }
+        .ring-progress { transition: stroke-dashoffset 0.55s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.25s ease; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes scanLine { 0% { top: 0%; } 50% { top: 96%; } 100% { top: 0%; } }
+        .scan-line { animation: scanLine 2s ease-in-out infinite; }
+        #barcodeReader video { border-radius: 1rem; object-fit: cover; }
+        .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans pb-28 transition-colors">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-[#0e161c]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
+        <div class="max-w-lg mx-auto px-3.5 h-14 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-500 dark:text-emerald-400 shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M4 12h16"/></svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white leading-none">Tracalorie</h1>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span id="apiDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                        <p id="apiStatusText" class="text-[10px] font-medium text-slate-500 dark:text-emerald-400/80 leading-none">AI Scanner</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <span id="streakBadge" class="hidden px-2 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-[10px] font-extrabold text-amber-700 dark:text-amber-300"></span>
+                <button onclick="openCalculator()" class="px-2.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 active:scale-95 transition">Goal</button>
+                <button onclick="toggleTheme()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-night-elevated border border-slate-200 dark:border-night-border flex items-center justify-center text-slate-600 dark:text-amber-300 active:scale-95 transition" title="Switch Theme">
+                    <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 6.34 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+                    <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                </button>
+                <button onclick="openSettings()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-night-elevated border border-slate-200 dark:border-night-border flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-95 transition" title="Settings">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-lg mx-auto px-3.5 pt-3 space-y-3">
+
+        <!-- Toast -->
+        <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 text-xs font-bold shadow-xl whitespace-nowrap"></div>
+
+        <!-- Days of the Week Strip -->
+        <section class="bg-white dark:bg-night-card rounded-2xl p-2 border border-slate-200/80 dark:border-night-border shadow-sm">
+            <div class="flex items-center justify-between mb-1.5 px-1">
+                <button onclick="shiftWeek(-7)" class="px-2 py-0.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-night-elevated">‹ Prev</button>
+                <div class="flex items-center gap-1.5">
+                    <span id="weekTitle" class="text-xs font-extrabold text-slate-900 dark:text-white">This Week</span>
+                    <span id="shiftBadge" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-400 border border-indigo-500/30"></span>
+                </div>
+                <button onclick="shiftWeek(7)" id="nextWeekBtn" class="px-2 py-0.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-night-elevated disabled:opacity-30">Next ›</button>
+            </div>
+            <div id="weekStrip" class="grid grid-cols-7 gap-1"></div>
+        </section>
+
+        <!-- Daily Summary Card -->
+        <section class="bg-white dark:bg-night-card rounded-2xl p-4 border border-slate-200/80 dark:border-night-border shadow-sm space-y-3.5">
+            <div class="flex items-center justify-between gap-3">
+                <div class="space-y-1.5 flex-1 min-w-0">
+                    <p id="summaryHeading" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Today's Summary</p>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="eatenVal" class="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">0</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">eaten</span>
+                    </div>
+                    <div class="space-y-1 text-xs pt-0.5">
+                        <div class="flex justify-between"><span class="text-slate-500 dark:text-slate-400">Goal</span><span id="goalVal" class="font-bold text-slate-800 dark:text-slate-200 tabular-nums">2,200 kcal</span></div>
+                        <div class="flex justify-between"><span class="text-slate-500 dark:text-slate-400">Burned</span><span id="burnedVal" class="font-bold text-orange-500 dark:text-orange-400 tabular-nums">+0 kcal</span></div>
+                        <button onclick="openSettings()" id="bankRow" class="w-full flex justify-between text-left"><span class="text-slate-500 dark:text-slate-400">Week Bank</span><span id="bankVal" class="font-bold text-violet-600 dark:text-violet-300 tabular-nums">0 kcal</span></button>
+                    </div>
+                </div>
+                <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+                    <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                        <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" class="text-slate-100 dark:text-slate-800" stroke-width="10" />
+                        <circle id="ringCircle" class="ring-progress" cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span id="ringLeftVal" class="text-[22px] font-extrabold text-slate-900 dark:text-white leading-none tabular-nums">2,200</span>
+                        <span id="ringLeftLabel" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-1">Cal left</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Macros -->
+            <div class="grid grid-cols-3 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Protein</p>
+                    <p class="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5"><span id="pVal">0</span><span class="text-slate-400 font-medium">/<span id="pGoal">165</span>g</span></p>
+                    <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-1.5 overflow-hidden"><div id="pBar" class="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all" style="width:0%"></div></div>
+                </div>
+                <div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Carbs</p>
+                    <p class="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5"><span id="cVal">0</span><span class="text-slate-400 font-medium">/<span id="cGoal">220</span>g</span></p>
+                    <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-1.5 overflow-hidden"><div id="cBar" class="h-full bg-sky-500 dark:bg-sky-400 rounded-full transition-all" style="width:0%"></div></div>
+                </div>
+                <div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Fat</p>
+                    <p class="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5"><span id="fVal">0</span><span class="text-slate-400 font-medium">/<span id="fGoal">61</span>g</span></p>
+                    <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-1.5 overflow-hidden"><div id="fBar" class="h-full bg-amber-500 dark:bg-amber-400 rounded-full transition-all" style="width:0%"></div></div>
+                </div>
+            </div>
+
+            <!-- Water -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <div class="flex items-center justify-between mb-1.5">
+                    <button onclick="openSettings()" class="text-xs font-bold text-slate-700 dark:text-slate-200">Water <span id="waterText" class="text-slate-400 font-semibold tabular-nums ml-1">0 / 2,500 mL</span></button>
+                    <div class="flex gap-1">
+                        <button onclick="addWater(-250)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-night-elevated text-slate-600 dark:text-slate-300 text-[11px] font-bold">-250</button>
+                        <button onclick="addWater(250)" class="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 text-[11px] font-bold">+250</button>
+                        <button onclick="addWater(500)" class="px-2 py-1 rounded-lg bg-sky-500 text-white text-[11px] font-bold">+500</button>
+                    </div>
+                </div>
+                <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div id="waterBar" class="h-full bg-sky-500 dark:bg-sky-400 rounded-full transition-all" style="width:0%"></div></div>
+            </div>
+
+            <!-- Goal Weight & Progress -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <button onclick="openCalculator()" class="flex items-center gap-1.5 min-w-0 text-left">
+                        <span id="weightText" class="text-xs font-bold text-slate-800 dark:text-slate-200">94 → 86 kg</span>
+                        <span id="weightEta" class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-1.5 py-0.5 rounded-md whitespace-nowrap">Est. --</span>
+                    </button>
+                    <button onclick="openWeightModal()" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0">+ Weigh-In</button>
+                </div>
+                <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div id="weightBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all" style="width:0%"></div></div>
+            </div>
+        </section>
+
+        <!-- Fridge / Menu AI Coach Banner -->
+        <button onclick="openCoachModal()" class="w-full bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 dark:from-[#0f1f1d] dark:to-[#0f2c24] border border-emerald-500/30 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-2 active:scale-[0.99] transition">
+            <div class="text-left min-w-0">
+                <p class="font-extrabold text-[13px] leading-tight">Snap Fridge / Menu — What can I make?</p>
+                <p id="coachSub" class="text-[11px] text-slate-300 mt-0.5 truncate">2,200 kcal &amp; 165g P left — AI suggests 3 meals</p>
+            </div>
+            <span class="bg-emerald-500 text-slate-950 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0">Ask AI</span>
+        </button>
+
+        <!-- Activity & Health Bridge Sync -->
+        <section class="bg-white dark:bg-night-card rounded-2xl p-3.5 border border-slate-200/80 dark:border-night-border shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900 dark:text-white leading-none">Activity &amp; Health Sync</h2>
+                        <p id="actSub" class="text-[11px] text-slate-400 mt-0.5">0 kcal burned</p>
+                    </div>
+                </div>
+                <div class="flex gap-1.5">
+                    <button id="syncBtn" onclick="syncHealthBridgeData()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1 active:scale-95 transition">
+                        <svg id="syncIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                        <span id="syncText">Sync</span>
+                    </button>
+                    <button onclick="openActivityModal()" class="px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 text-orange-700 dark:text-orange-300 text-xs font-bold active:scale-95 transition">+ Log</button>
+                </div>
+            </div>
+            <div id="actList" class="space-y-1.5"></div>
+        </section>
+
+        <!-- Favorites (1-Tap Add) -->
+        <section class="bg-white dark:bg-night-card rounded-2xl p-3.5 border border-slate-200/80 dark:border-night-border shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">★ Favorites (1-Tap Add)</h2>
+                <button onclick="openFavManager()" class="text-xs font-semibold text-slate-400 hover:text-slate-200">Manage</button>
+            </div>
+            <div id="favList" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </section>
+
+        <!-- Scan Meal / Bag / kJ Label / Barcode Card -->
+        <section id="scanCard" class="bg-white dark:bg-night-card rounded-2xl p-4 border border-slate-200/80 dark:border-night-border shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">Scan Meal, Bag of Food, or Label</h2>
+                <button id="clearScanBtn" onclick="resetScan()" class="hidden text-xs font-bold text-slate-400 hover:text-rose-400">Clear</button>
+            </div>
+
+            <input id="camInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="onPhotoPicked(event, 'meal')">
+            <input id="galInput" type="file" accept="image/*" class="hidden" onchange="onPhotoPicked(event, 'meal')">
+            <input id="lblInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="onPhotoPicked(event, 'label')">
+
+            <div id="scanButtons" class="space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="document.getElementById('camInput').click()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold active:scale-95 transition">📷 Take Photo</button>
+                    <button onclick="document.getElementById('galInput').click()" class="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-night-elevated text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-night-border text-xs font-bold active:scale-95 transition">🖼 Gallery</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="openTextMealModal()" class="py-2 px-2 rounded-xl bg-slate-100 dark:bg-night-elevated text-slate-700 dark:text-slate-200 text-[11px] font-bold">🎤 Type/Mic</button>
+                    <button onclick="openBarcodeModal()" class="py-2 px-2 rounded-xl bg-slate-100 dark:bg-night-elevated text-slate-700 dark:text-slate-200 text-[11px] font-bold">║▌ Barcode</button>
+                    <button onclick="document.getElementById('lblInput').click()" class="py-2 px-2 rounded-xl bg-slate-100 dark:bg-night-elevated text-slate-700 dark:text-slate-200 text-[11px] font-bold">📋 kJ Label</button>
+                </div>
+            </div>
+
+            <div id="previewWrap" class="hidden relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3]">
+                <img id="previewImg" src="" alt="Preview" class="w-full h-full object-cover">
+                <div id="scanOverlay" class="hidden absolute inset-0 bg-slate-950/70 flex flex-col items-center justify-center text-white">
+                    <div class="absolute left-0 right-0 h-0.5 bg-emerald-400 scan-line"></div>
+                    <div class="w-10 h-10 rounded-full border-4 border-emerald-500/30 border-t-emerald-400 animate-spin mb-2"></div>
+                    <p class="text-xs font-bold">Analyzing with Gemini...</p>
+                </div>
+            </div>
+
+            <div id="noteWrap" class="hidden space-y-1.5">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Portion / bag note (for pinpoint accuracy)</label>
+                <input id="photoNote" type="text" placeholder="e.g., half a bag of chips, 2 serves, no oil..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-night-elevated border border-slate-200 dark:border-night-border text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+            </div>
+
+            <button id="analyzeBtn" onclick="analyzePhoto()" class="hidden w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold active:scale-[0.98] transition">✨ Analyze Calories with AI</button>
+            <div id="scanError" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-medium"></div>
+        </section>
+
+        <!-- AI Scan Results -->
+        <section id="resultsCard" class="hidden bg-white dark:bg-night-card rounded-2xl p-4 border border-emerald-500/30 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex-1 min-w-0">
+                    <p id="resSource" class="text-[10px] font-bold uppercase tracking-wider text-emerald-500">AI Result</p>
+                    <input id="resName" class="w-full text-base font-extrabold text-slate-900 dark:text-white bg-transparent border-b border-transparent focus:border-emerald-500 focus:outline-none">
+                </div>
+                <div class="text-right px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 shrink-0">
+                    <p id="resCals" class="text-xl font-extrabold text-emerald-500 leading-none tabular-nums">0</p>
+                    <p class="text-[9px] font-bold text-emerald-400 uppercase mt-0.5">kcal</p>
+                </div>
+            </div>
+            <div id="resItems" class="space-y-2"></div>
+            <div class="flex gap-2">
+                <button onclick="saveResultMeal(false)" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Save to Log</button>
+                <button onclick="saveResultMeal(true)" class="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 font-bold text-sm" title="Save & Star">★</button>
+            </div>
+        </section>
+
+        <!-- Daily Logged Meals -->
+        <section class="space-y-2">
+            <div class="flex items-center justify-between gap-2 px-1">
+                <h2 id="logHeading" class="text-sm font-bold text-slate-900 dark:text-white">Today's Log</h2>
+                <div class="flex items-center gap-1.5">
+                    <button id="pasteBtn" onclick="pasteMeal()" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-[11px] font-bold">Paste</button>
+                    <button id="copyYestBtn" onclick="copyYesterday()" class="hidden px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-night-elevated border border-slate-200 dark:border-night-border text-slate-700 dark:text-slate-200 text-[11px] font-bold">Copy Yesterday</button>
+                    <button id="clearDayBtn" onclick="clearDay()" class="hidden text-xs font-semibold text-slate-400 hover:text-rose-400">Clear</button>
+                </div>
+            </div>
+            <div id="logList" class="space-y-2"></div>
+        </section>
+
+        <!-- 7-Day Average Chart -->
+        <section class="bg-white dark:bg-night-card rounded-2xl p-4 border border-slate-200/80 dark:border-night-border shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">7-Day Average</p>
+                <span id="weekAvg" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">-- kcal / day</span>
+            </div>
+            <div id="weekBars" class="grid grid-cols-7 gap-1.5 items-end h-16 pt-2"></div>
+        </section>
+    </main>
+
+    <!-- Bottom Dock -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 safe-bottom px-3 pointer-events-none">
+        <div class="max-w-lg mx-auto pointer-events-auto bg-white/95 dark:bg-[#0e161c]/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-xl grid grid-cols-5 items-center h-16 px-1">
+            <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center gap-0.5 text-emerald-500 text-[10px] font-bold">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Home
+            </button>
+            <button onclick="openCoachModal()" class="flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-300 text-[10px] font-semibold">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="8" y1="6" x2="8" y2="7"/><line x1="8" y1="14" x2="8" y2="16"/></svg>Fridge
+            </button>
+            <div class="flex items-center justify-center">
+                <button onclick="document.getElementById('camInput').click()" class="-mt-6 w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 shadow-lg border-4 border-[#f8fafc] dark:border-[#0b1116] flex items-center justify-center active:scale-90 transition" aria-label="Take Photo">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                </button>
+            </div>
+            <button onclick="openBarcodeModal()" class="flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-300 text-[10px] font-semibold">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg>Barcode
+            </button>
+            <button onclick="openTextMealModal()" class="flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-300 text-[10px] font-semibold">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>Type/Mic
+            </button>
+        </div>
+    </nav>
+
+    <div id="modalRoot"></div>
+
+    <script>
+        const GEMINI_URL = '/api/gemini';
+        const KEY_LOGS = 'nutrisnap_daily_logs_v1';
+        const KEY_GOAL = 'nutrisnap_calorie_goal_v1';
+        const KEY_PROFILE = 'nutrisnap_calc_profile_v1';
+        const KEY_FAVS = 'nutrisnap_favorites_v1';
+        const KEY_WATER = 'nutrisnap_water_v1';
+        const KEY_ACTS = 'nutrisnap_activities_v1';
+        const KEY_SETTINGS = 'nutrisnap_settings_v1';
+        const KEY_WEIGHTS = 'nutrisnap_weight_logs_v1';
+        const RING_C = 2 * Math.PI * 50;
+
+        const rj = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch { return fb; } };
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        const fmtKey = d => d.toLocaleDateString('en-CA');
+
+        let appSettings = Object.assign({ theme: 'dark', weeklyBankEnabled: true, applyBankToRing: false, rolloverHour: 0, waterGoalMl: 2500 }, rj(KEY_SETTINGS, {}));
+        function todayKey() {
+            const d = new Date();
+            const ro = parseInt(appSettings.rolloverHour, 10) || 0;
+            if (ro > 0) d.setHours(d.getHours() - ro);
+            return fmtKey(d);
+        }
+
+        let selectedDate = todayKey();
+        let dailyGoal = Math.max(500, parseInt(localStorage.getItem(KEY_GOAL) || '2200', 10) || 2200);
+        let profile = Object.assign({ sex: 'male', age: 38, height: 188, weight: 94, startWeight: 94, goalWeight: 86, activity: '1.55', deficit: '500', proteinGoal: 165, carbsGoal: 220, fatGoal: 61 }, rj(KEY_PROFILE, {}));
+        let mealLogs = rj(KEY_LOGS, []);
+        let activityLogs = rj(KEY_ACTS, []);
+        let waterByDate = rj(KEY_WATER, {});
+        let weightLogs = rj(KEY_WEIGHTS, []);
+        let favorites = rj(KEY_FAVS, [{ id: 'fav_gf', name: '3 GF Weet-Bix & Milk', calories: 245, protein: 9, carbs: 39, fat: 6 }]);
+        let copiedMeal = null;
+        let scanB64 = null, scanMode = 'meal', resItems = [];
+        let coachB64 = null, isSyncing = false, toastTimer = null;
+        let html5Qr = null, isBarcodeBusy = false;
+
+        function toast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+        }
+        function save() {
+            localStorage.setItem(KEY_LOGS, JSON.stringify(mealLogs));
+            localStorage.setItem(KEY_ACTS, JSON.stringify(activityLogs));
+            localStorage.setItem(KEY_WATER, JSON.stringify(waterByDate));
+            localStorage.setItem(KEY_FAVS, JSON.stringify(favorites));
+            localStorage.setItem(KEY_WEIGHTS, JSON.stringify(weightLogs));
+            localStorage.setItem(KEY_PROFILE, JSON.stringify(profile));
+            localStorage.setItem(KEY_SETTINGS, JSON.stringify(appSettings));
+            localStorage.setItem(KEY_GOAL, String(dailyGoal));
+        }
+        function closeModal() {
+            if (html5Qr && html5Qr.isScanning) { try { html5Qr.stop(); } catch (_) {} }
+            document.getElementById('modalRoot').innerHTML = '';
+        }
+        function toggleTheme() {
+            appSettings.theme = appSettings.theme === 'light' ? 'dark' : 'light';
+            document.documentElement.classList.toggle('dark', appSettings.theme !== 'light');
+            const m = document.getElementById('themeColorMeta');
+            if (m) m.setAttribute('content', appSettings.theme === 'light' ? '#f8fafc' : '#0b1116');
+            save();
+        }
+        function addWater(ml) { waterByDate[selectedDate] = Math.max(0, (waterByDate[selectedDate] || 0) + ml); save(); render(); }
+        function shiftWeek(delta) {
+            const d = new Date(selectedDate + 'T12:00:00');
+            d.setDate(d.getDate() + delta);
+            const t = todayKey();
+            selectedDate = fmtKey(d) > t ? t : fmtKey(d);
+            render();
+        }
+
+        async function checkProxyHealth() {
+            const dot = document.getElementById('apiDot'), txt = document.getElementById('apiStatusText');
+            try {
+                const res = await fetch(GEMINI_URL, { method: 'GET' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.configured) { dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400'; txt.textContent = 'AI Ready'; return; }
+                }
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400'; txt.textContent = 'Set GEMINI_API_KEY';
+            } catch (_) {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400'; txt.textContent = 'Offline / Local';
+            }
+        }
+
+        function calcStreak() {
+            let streak = 0;
+            const d = new Date(todayKey() + 'T12:00:00');
+            for (let i = 0; i < 365; i++) {
+                const k = fmtKey(d);
+                if (mealLogs.some(m => m.date === k)) { streak++; d.setDate(d.getDate() - 1); }
+                else if (i === 0) { d.setDate(d.getDate() - 1); }
+                else break;
+            }
+            return streak;
+        }
+
+        function compressImg(file, cb) {
+            const r = new FileReader();
+            r.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const max = 1024;
+                    let w = img.width, h = img.height;
+                    if (w > h && w > max) { h *= max / w; w = max; }
+                    else if (h > max) { w *= max / h; h = max; }
+                    const c = document.createElement('canvas');
+                    c.width = w; c.height = h;
+                    c.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const url = c.toDataURL('image/jpeg', 0.82);
+                    cb(url, url.split(',')[1]);
+                };
+                img.src = e.target.result;
+            };
+            r.readAsDataURL(file);
+        }
+
+        // --- Fixed Median / GoNative Health Bridge Sync ---
+        async function getHealthBridge(timeoutMs = 1500) {
+            const pick = () => {
+                const root = window.median || window.gonative || {};
+                const bridge = root.healthBridge || root.healthbridge || window.healthBridge || window.healthbridge || null;
+                return { root, bridge };
+            };
+            let found = pick();
+            if (found.bridge && typeof found.bridge.getData === 'function') return found;
+            const start = Date.now();
+            while (Date.now() - start < timeoutMs) {
+                await new Promise(r => setTimeout(r, 150));
+                found = pick();
+                if (found.bridge && typeof found.bridge.getData === 'function') return found;
+            }
+            return found;
+        }
+
+        async function syncHealthBridgeData() {
+            if (isSyncing) return;
+            isSyncing = true;
+            const btn = document.getElementById('syncBtn'), txt = document.getElementById('syncText'), ic = document.getElementById('syncIcon');
+            btn.disabled = true; txt.textContent = '...'; ic.classList.add('animate-spin');
+            try {
+                const { root, bridge } = await getHealthBridge(1500);
+                if (!bridge || typeof bridge.getData !== 'function') {
+                    const keys = Object.keys(root || {}).filter(k => /health|bridge/i.test(k)).join(', ');
+                    toast(keys ? `Found [${keys}], getData missing` : `No bridge (median:${!!window.median}, gonative:${!!window.gonative})`);
+                    return;
+                }
+                let dataTypes = ['steps', 'activeEnergy'];
+                if (typeof bridge.requestPermissions === 'function') {
+                    try {
+                        const p = await bridge.requestPermissions(dataTypes);
+                        if (p && Array.isArray(p.granted)) { if (!p.granted.length) return toast('Permission declined — check Health Connect'); dataTypes = p.granted; }
+                        else if (Array.isArray(p)) { if (!p.length) return toast('Permission declined — check Health Connect'); dataTypes = p; }
+                    } catch (_) {}
+                }
+                const s = new Date(selectedDate + 'T00:00:00'), e = new Date(s.getTime() + 86400000);
+                const res = await bridge.getData({ dataTypes, startDate: s.toISOString(), endDate: e.toISOString(), bucket: 'day' });
+                const data = (res && res.data && typeof res.data === 'object') ? res.data : (res || {});
+                const sum = v => typeof v === 'number' ? v : (Array.isArray(v) ? v.reduce((a, x) => a + (Number(x && (x.value ?? x.count ?? x.amount)) || 0), 0) : 0);
+                const steps = Math.round(sum(data.steps)), kcal = Math.round(sum(data.activeEnergy));
+                if (steps <= 0 && kcal <= 0) return toast('No steps or active kcal synced for this day yet');
+                const cals = kcal > 0 ? kcal : Math.round(steps * 0.04);
+                activityLogs = activityLogs.filter(a => !(a.date === selectedDate && a.source === 'health_bridge'));
+                activityLogs.unshift({ id: Date.now(), date: selectedDate, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), type: 'Health Sync', steps, calories: cals, source: 'health_bridge' });
+                save(); render();
+                toast(`Synced ${steps.toLocaleString()} steps (+${cals} kcal)`);
+            } catch (err) {
+                toast(`Sync failed: ${String(err?.message || err).slice(0, 42)}`);
+            } finally {
+                isSyncing = false; btn.disabled = false; txt.textContent = 'Sync'; ic.classList.remove('animate-spin');
+            }
+        }
+
+        // --- Gemini API call ---
+        async function callGemini(payload) {
+            const res = await fetch(GEMINI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error('Empty AI response');
+            return JSON.parse(text);
+        }
+
+        // --- Photo / Bag / kJ Label Scanner ---
+        function onPhotoPicked(ev, mode) {
+            const f = ev.target.files?.[0]; if (!f) return;
+            scanMode = mode;
+            document.getElementById('scanError').classList.add('hidden');
+            document.getElementById('resultsCard').classList.add('hidden');
+            compressImg(f, (url, b64) => {
+                scanB64 = b64;
+                document.getElementById('previewImg').src = url;
+                document.getElementById('scanButtons').classList.add('hidden');
+                document.getElementById('previewWrap').classList.remove('hidden');
+                document.getElementById('noteWrap').classList.remove('hidden');
+                document.getElementById('analyzeBtn').classList.remove('hidden');
+                document.getElementById('clearScanBtn').classList.remove('hidden');
+                document.getElementById('photoNote').placeholder = mode === 'label' ? 'e.g., half the pack, 2 serves...' : 'e.g., half a bag of chips, no oil...';
+                document.getElementById('scanCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+            ev.target.value = '';
+        }
+
+        function resetScan() {
+            scanB64 = null; resItems = [];
+            document.getElementById('scanButtons').classList.remove('hidden');
+            document.getElementById('previewWrap').classList.add('hidden');
+            document.getElementById('noteWrap').classList.add('hidden');
+            document.getElementById('analyzeBtn').classList.add('hidden');
+            document.getElementById('clearScanBtn').classList.add('hidden');
+            document.getElementById('resultsCard').classList.add('hidden');
+            document.getElementById('photoNote').value = '';
+        }
+
+        async function analyzePhoto() {
+            if (!scanB64) return;
+            const note = document.getElementById('photoNote').value.trim();
+            const errEl = document.getElementById('scanError');
+            errEl.classList.add('hidden');
+            document.getElementById('scanOverlay').classList.remove('hidden');
+            document.getElementById('analyzeBtn').classList.add('hidden');
+
+            const noteStr = note ? ` USER PORTION NOTE (CRITICAL — obey strictly): "${note}". Scale calories and macros accurately to this exact portion.` : '';
+            const prompt = scanMode === 'label'
+                ? `Read this Australian Nutrition Information Panel carefully. Convert kJ to kcal accurately (divide kJ by 4.184). Extract product name, serving size, calories, protein, carbs, fat.${noteStr}`
+                : `Analyze this food or packaged snack photo with high accuracy. If it is a bag/packet of food, read the brand/size and estimate the exact portion requested. Check for hidden oils, sauces, cheese, batters. Use Australian FSANZ standards and ensure calories roughly match P*4+C*4+F*9.${noteStr}`;
+
+            try {
+                const parsed = await callGemini({
+                    contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: scanB64 } }] }],
+                    generationConfig: {
+                        temperature: 0.1,
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: 'OBJECT',
+                            properties: {
+                                mealName: { type: 'STRING' },
+                                items: {
+                                    type: 'ARRAY',
+                                    items: {
+                                        type: 'OBJECT',
+                                        properties: { name: { type: 'STRING' }, portion: { type: 'STRING' }, calories: { type: 'NUMBER' }, protein: { type: 'NUMBER' }, carbs: { type: 'NUMBER' }, fat: { type: 'NUMBER' } },
+                                        required: ['name', 'portion', 'calories', 'protein', 'carbs', 'fat']
+                                    }
+                                }
+                            },
+                            required: ['mealName', 'items']
+                        }
+                    }
+                });
+                document.getElementById('resSource').textContent = scanMode === 'label' ? 'Nutrition Panel (kJ → kcal)' : 'AI Photo Estimate';
+                document.getElementById('resName').value = parsed.mealName || 'Scanned Meal';
+                resItems = (parsed.items || []).map((x, i) => ({ id: Date.now() + i, name: x.name, portion: x.portion, calories: Math.round(x.calories), protein: Math.round(x.protein), carbs: Math.round(x.carbs), fat: Math.round(x.fat), mult: 1 }));
+                renderResults();
+                document.getElementById('resultsCard').classList.remove('hidden');
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.classList.remove('hidden');
+                document.getElementById('analyzeBtn').classList.remove('hidden');
+            } finally {
+                document.getElementById('scanOverlay').classList.add('hidden');
+            }
+        }
+
+        function renderResults() {
+            const tot = resItems.reduce((a, x) => ({ c: a.c + Math.round(x.calories * x.mult), p: a.p + x.protein * x.mult, cb: a.cb + x.carbs * x.mult, f: a.f + x.fat * x.mult }), { c: 0, p: 0, cb: 0, f: 0 });
+            document.getElementById('resCals').textContent = tot.c.toLocaleString();
+            document.getElementById('resItems').innerHTML = resItems.map(x => `
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-night-elevated border border-slate-200 dark:border-night-border space-y-1.5">
+                    <div class="flex justify-between gap-2">
+                        <div class="min-w-0"><p class="text-xs font-bold text-slate-900 dark:text-white truncate">${esc(x.name)}</p><p class="text-[11px] text-slate-400">${esc(x.portion)} · ${Math.round(x.protein*x.mult)}P / ${Math.round(x.carbs*x.mult)}C / ${Math.round(x.fat*x.mult)}F</p></div>
+                        <span class="text-xs font-extrabold text-emerald-500 shrink-0">${Math.round(x.calories*x.mult)} kcal</span>
+                    </div>
+                    <div class="flex gap-1">${[0.5,1,1.5,2].map(m => `<button onclick="setItemMult(${x.id},${m})" class="px-2 py-0.5 rounded-md text-[10px] font-bold ${x.mult===m?'bg-emerald-500 text-slate-950':'bg-slate-200 dark:bg-night-card text-slate-600 dark:text-slate-300'}">${m}x</button>`).join('')}</div>
+                </div>`).join('');
+        }
+        function setItemMult(id, m) { const x = resItems.find(i => i.id === id); if (x) { x.mult = m; renderResults(); } }
+        function saveResultMeal(alsoFav) {
+            if (!resItems.length) return;
+            const tot = resItems.reduce((a, x) => ({ c: a.c + Math.round(x.calories * x.mult), p: a.p + x.protein * x.mult, cb: a.cb + x.carbs * x.mult, f: a.f + x.fat * x.mult }), { c: 0, p: 0, cb: 0, f: 0 });
+            const entry = { id: Date.now(), date: selectedDate, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), name: document.getElementById('resName').value.trim() || 'Meal', calories: tot.c, protein: Math.round(tot.p), carbs: Math.round(tot.cb), fat: Math.round(tot.f) };
+            mealLogs.unshift(entry);
+            if (alsoFav && !favorites.some(f => f.name.toLowerCase() === entry.name.toLowerCase() && f.calories === entry.calories)) favorites.unshift({ id: 'fav_' + Date.now(), name: entry.name, calories: entry.calories, protein: entry.protein, carbs: entry.carbs, fat: entry.fat });
+            save(); resetScan(); render(); toast(alsoFav ? 'Saved & starred!' : 'Saved to log!');
+        }
+
+        // --- Barcode Scanner ---
+        function openBarcodeModal() {
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 space-y-3">
+                        <div class="flex justify-between items-center"><h3 class="text-base font-extrabold text-slate-900 dark:text-white">Scan Barcode</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-night-elevated text-slate-300">✕</button></div>
+                        <div id="barcodeReader" class="w-full rounded-2xl overflow-hidden bg-slate-900 min-h-[200px]"></div>
+                        <div class="flex gap-2">
+                            <input id="bcInput" type="text" inputmode="numeric" placeholder="Or enter barcode digits..." class="flex-1 px-3 py-2 rounded-xl bg-night-elevated border border-night-border text-sm text-white">
+                            <button onclick="lookupBarcode(document.getElementById('bcInput').value)" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">Look Up</button>
+                        </div>
+                        <div id="bcErr" class="hidden text-xs text-rose-400"></div>
+                    </div>
+                </div>`;
+            try {
+                html5Qr = new Html5Qrcode('barcodeReader');
+                html5Qr.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 120 } }, async (code) => {
+                    if (isBarcodeBusy) return;
+                    isBarcodeBusy = true;
+                    await lookupBarcode(code);
+                    isBarcodeBusy = false;
+                }, () => {});
+            } catch (_) {
+                const e = document.getElementById('bcErr'); if (e) { e.textContent = 'Camera unavailable — enter digits above.'; e.classList.remove('hidden'); }
+            }
+        }
+        async function lookupBarcode(code) {
+            const c = String(code || '').replace(/\D/g, '');
+            const err = document.getElementById('bcErr');
+            if (!c) { if (err) { err.textContent = 'Enter a valid barcode.'; err.classList.remove('hidden'); } return; }
+            try {
+                const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${c}.json`);
+                const data = await res.json();
+                if (!data || data.status !== 1 || !data.product) throw new Error('Product not found in Open Food Facts.');
+                const p = data.product, n = p.nutriments || {};
+                const kcal = Math.round(n['energy-kcal_serving'] ?? (n['energy-kj_serving'] ? n['energy-kj_serving']/4.184 : (n['energy-kcal_100g'] ?? 0)));
+                const prot = Math.round(n.proteins_serving ?? n.proteins_100g ?? 0);
+                const carb = Math.round(n.carbohydrates_serving ?? n.carbohydrates_100g ?? 0);
+                const fat = Math.round(n.fat_serving ?? n.fat_100g ?? 0);
+                closeModal();
+                document.getElementById('resSource').textContent = 'Open Food Facts Barcode';
+                document.getElementById('resName').value = p.product_name || 'Scanned Product';
+                resItems = [{ id: Date.now(), name: p.product_name || 'Product', portion: p.serving_size || '100g', calories: kcal, protein: prot, carbs: carb, fat, mult: 1 }];
+                renderResults();
+                document.getElementById('resultsCard').classList.remove('hidden');
+            } catch (e) { if (err) { err.textContent = e.message; err.classList.remove('hidden'); } }
+        }
+
+        // --- Fridge / Menu AI Coach ---
+        function openCoachModal() {
+            coachB64 = null;
+            const snap = getRemaining();
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-3.5">
+                        <div class="flex justify-between items-center"><div><h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Fridge &amp; Menu AI Coach</h3><p class="text-xs text-slate-400">Snap your fridge or type ingredients/spots</p></div><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-night-elevated text-slate-300">✕</button></div>
+                        <div class="grid grid-cols-2 gap-2 bg-slate-900 text-white p-3 rounded-2xl text-xs"><div><p class="text-emerald-400 font-bold uppercase text-[10px]">Left Today</p><p class="text-lg font-extrabold">${snap.remCals.toLocaleString()} kcal</p></div><div class="border-l border-slate-700 pl-3"><p class="text-sky-400 font-bold uppercase text-[10px]">Protein Needed</p><p class="text-lg font-extrabold">${snap.remProt}g</p></div></div>
+                        <input id="coachCam" type="file" accept="image/*" capture="environment" class="hidden" onchange="onCoachPhoto(event)">
+                        <div class="grid grid-cols-2 gap-2"><button onclick="document.getElementById('coachCam').click()" class="py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold">📷 Snap Fridge/Menu</button><button onclick="document.getElementById('coachText').focus()" class="py-2.5 rounded-xl bg-night-elevated text-slate-200 text-xs font-bold">✍️ Type Ingredients</button></div>
+                        <div id="coachPrevWrap" class="hidden relative rounded-xl overflow-hidden h-32"><img id="coachPrev" class="w-full h-full object-cover"></div>
+                        <textarea id="coachText" rows="2" placeholder="e.g., chicken, cheese, eggs, GF wraps..." class="w-full px-3.5 py-2 rounded-xl bg-night-elevated border border-night-border text-sm text-white"></textarea>
+                        <button id="coachRunBtn" onclick="runCoach()" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Find 3 Best Meals</button>
+                        <div id="coachOut" class="space-y-2"></div>
+                    </div>
+                </div>`;
+        }
+        function onCoachPhoto(e) {
+            const f = e.target.files?.[0]; if (!f) return;
+            compressImg(f, (url, b64) => { coachB64 = b64; document.getElementById('coachPrev').src = url; document.getElementById('coachPrevWrap').classList.remove('hidden'); });
+        }
+        async function runCoach() {
+            const q = document.getElementById('coachText').value.trim();
+            if (!q && !coachB64) return toast('Snap a photo or type ingredients');
+            const btn = document.getElementById('coachRunBtn'), out = document.getElementById('coachOut');
+            btn.disabled = true; btn.textContent = 'Thinking...';
+            const snap = getRemaining();
+            const parts = [{ text: `Practical Australian nutrition coach. User has ${snap.remCals} kcal left and needs ${snap.remProt}g protein. ${q ? `Context: "${q}".` : ''} Suggest 3 realistic meals they can make/order right now. Return JSON {options:[{name,why,calories,protein,carbs,fat}]}.` }];
+            if (coachB64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: coachB64 } });
+            try {
+                const parsed = await callGemini({
+                    contents: [{ role: 'user', parts }],
+                    generationConfig: {
+                        temperature: 0.15, responseMimeType: 'application/json',
+                        responseSchema: { type: 'OBJECT', properties: { options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, why: { type: 'STRING' }, calories: { type: 'NUMBER' }, protein: { type: 'NUMBER' }, carbs: { type: 'NUMBER' }, fat: { type: 'NUMBER' } }, required: ['name','why','calories','protein','carbs','fat'] } } }, required: ['options'] }
+                    }
+                });
+                out.innerHTML = (parsed.options || []).map(o => `
+                    <div class="p-3 rounded-xl bg-night-elevated border border-night-border space-y-1.5">
+                        <div class="flex justify-between gap-2"><p class="text-sm font-bold text-white">${esc(o.name)}</p><span class="text-xs font-extrabold text-emerald-400 shrink-0">${Math.round(o.calories)} kcal</span></div>
+                        <p class="text-xs text-slate-400">${esc(o.why)}</p>
+                        <div class="flex justify-between items-center pt-1"><span class="text-[11px] text-slate-400">${Math.round(o.protein)}P · ${Math.round(o.carbs)}C · ${Math.round(o.fat)}F</span><button onclick='quickLog(${JSON.stringify({name:o.name,calories:Math.round(o.calories),protein:Math.round(o.protein),carbs:Math.round(o.carbs),fat:Math.round(o.fat)}).replace(/'/g,"&#39;")});closeModal()' class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-xs font-extrabold">+ Log</button></div>
+                    </div>`).join('');
+            } catch (err) { out.innerHTML = `<p class="text-xs text-rose-400">${esc(err.message)}</p>`; }
+            finally { btn.disabled = false; btn.textContent = 'Find 3 Best Meals'; }
+        }
+
+        // --- Text / Voice Modal ---
+        function openTextMealModal() {
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 space-y-3">
+                        <div class="flex justify-between items-center"><h3 class="text-base font-extrabold text-slate-900 dark:text-white">Type or Speak Meal</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-night-elevated text-slate-300">✕</button></div>
+                        <textarea id="txtMealInput" rows="3" placeholder="e.g., half a bag of Red Rock Deli chips, or 3 GF Weet-Bix with milk" class="w-full px-3.5 py-2.5 rounded-xl bg-night-elevated border border-night-border text-sm text-white"></textarea>
+                        <button id="txtRunBtn" onclick="runTextMeal()" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Estimate with AI</button>
+                        <div id="txtErr" class="hidden text-xs text-rose-400"></div>
+                    </div>
+                </div>`;
+        }
+        async function runTextMeal() {
+            const q = document.getElementById('txtMealInput').value.trim(); if (!q) return;
+            const btn = document.getElementById('txtRunBtn'), err = document.getElementById('txtErr');
+            btn.disabled = true; btn.textContent = 'Estimating...'; err.classList.add('hidden');
+            try {
+                const parsed = await callGemini({
+                    contents: [{ role: 'user', parts: [{ text: `User in Australia ate: "${q}". Break down accurately with FSANZ/brand data. Return JSON {mealName, items:[{name,portion,calories,protein,carbs,fat}]}.` }] }],
+                    generationConfig: {
+                        temperature: 0.1, responseMimeType: 'application/json',
+                        responseSchema: { type: 'OBJECT', properties: { mealName: { type: 'STRING' }, items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, portion: { type: 'STRING' }, calories: { type: 'NUMBER' }, protein: { type: 'NUMBER' }, carbs: { type: 'NUMBER' }, fat: { type: 'NUMBER' } }, required: ['name','portion','calories','protein','carbs','fat'] } } }, required: ['mealName','items'] }
+                    }
+                });
+                closeModal();
+                document.getElementById('resSource').textContent = 'AI Text Estimate';
+                document.getElementById('resName').value = parsed.mealName || q.slice(0, 32);
+                resItems = (parsed.items || []).map((x, i) => ({ id: Date.now() + i, name: x.name, portion: x.portion, calories: Math.round(x.calories), protein: Math.round(x.protein), carbs: Math.round(x.carbs), fat: Math.round(x.fat), mult: 1 }));
+                renderResults();
+                document.getElementById('resultsCard').classList.remove('hidden');
+                document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); }
+            finally { btn.disabled = false; btn.textContent = 'Estimate with AI'; }
+        }
+
+        // --- Goal Calculator, Weigh-In, Activity, Fav Manager, Settings ---
+        function computeEta(curr, goal, deficit) {
+            const diff = Math.round((curr - goal) * 10) / 10;
+            if (Math.abs(diff) < 0.1) return 'Goal reached!';
+            if (deficit <= 0 || diff < 0) return 'Maintain';
+            const days = Math.max(1, Math.ceil((diff * 7700) / deficit));
+            const dt = new Date(); dt.setDate(dt.getDate() + days);
+            return `Est. ${dt.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' })} (~${Math.round(days/7)}w)`;
+        }
+        function calcTdee(w, h, age, sex, act) {
+            const bmr = sex === 'male' ? (10*w + 6.25*h - 5*age + 5) : (10*w + 6.25*h - 5*age - 161);
+            return Math.round(bmr * Number(act || 1.55));
+        }
+        function openCalculator() {
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 space-y-3">
+                        <div class="flex justify-between items-center"><h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Goal Weight &amp; Calculator</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-night-elevated text-slate-300">✕</button></div>
+                        <div class="grid grid-cols-3 gap-2 text-xs">
+                            <label class="text-slate-400">Age<input id="cAge" type="number" value="${profile.age}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-night-elevated border border-night-border text-white font-bold"></label>
+                            <label class="text-slate-400">Height (cm)<input id="cH" type="number" value="${profile.height}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-night-elevated border border-night-border text-white font-bold"></label>
+                            <label class="text-slate-400">Weight (kg)<input id="cW" type="number" step="0.1" value="${profile.weight}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-night-elevated border border-night-border text-white font-bold"></label>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <label class="text-slate-400">Goal Weight (kg)<input id="cGW" type="number" step="0.1" value="${profile.goalWeight}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-night-elevated border border-night-border text-emerald-400 font-bold"></label>
+                            <label class="text-slate-400">Daily Deficit<select id="cDef" class="w-full mt-1 px-2 py-2 rounded-xl bg-night-elevated border border-night-border text-white font-bold"><option value="0" ${profile.deficit=='0'?'selected':''}>Maintain (0)</option><option value="275" ${profile.deficit=='275'?'selected':''}>Slow (275 kcal)</option><option value="500" ${profile.deficit=='500'?'selected':''}>Steady (500 kcal)</option><option value="750" ${profile.deficit=='750'?'selected':''}>Fast (750 kcal)</option></select></label>
+                        </div>
+                        <label class="block text-xs text-slate-400">Activity Level<select id="cAct" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-night-elevated border border-night-border text-white font-bold"><option value="1.2" ${profile.activity=='1.2'?'selected':''}>Mostly sitting</option><option value="1.375" ${profile.activity=='1.375'?'selected':''}>Light (1–3 workouts/wk)</option><option value="1.55" ${profile.activity=='1.55'?'selected':''}>Moderate (3–5 workouts/wk)</option><option value="1.725" ${profile.activity=='1.725'?'selected':''}>Very active (6–7 days)</option></select></label>
+                        <button onclick="saveGoalCalc()" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Save Target &amp; Timeline</button>
+                    </div>
+                </div>`;
+        }
+        function saveGoalCalc() {
+            const age = +document.getElementById('cAge').value || 38, h = +document.getElementById('cH').value || 188, w = +document.getElementById('cW').value || 94, gw = +document.getElementById('cGW').value || 86, act = document.getElementById('cAct').value, def = +document.getElementById('cDef').value || 0;
+            const tdee = calcTdee(w, h, age, profile.sex || 'male', act);
+            dailyGoal = Math.max(profile.sex === 'female' ? 1200 : 1500, tdee - def);
+            const pG = Math.round(w * 1.8), fG = Math.round((dailyGoal * 0.25) / 9), cG = Math.max(0, Math.round((dailyGoal - pG*4 - fG*9) / 4));
+            profile = { ...profile, age, height: h, weight: w, goalWeight: gw, activity: act, deficit: String(def), proteinGoal: pG, carbsGoal: cG, fatGoal: fG };
+            save(); closeModal(); render(); toast(`Target set to ${dailyGoal.toLocaleString()} kcal`);
+        }
+
+        function openWeightModal() {
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-2xl p-5 w-full max-w-sm space-y-3">
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Quick Weigh-In</h3>
+                        <input id="wiVal" type="number" step="0.1" value="${profile.weight}" class="w-full px-3.5 py-2.5 rounded-xl bg-night-elevated border border-night-border text-lg font-extrabold text-white">
+                        <button onclick="const v=+document.getElementById('wiVal').value;if(v>30){profile.weight=v;weightLogs.unshift({id:Date.now(),date:selectedDate,weight:v});save();closeModal();render();toast('Logged '+v+' kg')}" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Save Weigh-In</button>
+                    </div>
+                </div>`;
+        }
+
+        function openActivityModal() {
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-2xl p-5 w-full max-w-sm space-y-3">
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Log Activity</h3>
+                        <input id="aType" value="Weightlifting" class="w-full px-3 py-2 rounded-xl bg-night-elevated border border-night-border text-sm text-white">
+                        <input id="aCals" type="number" value="250" class="w-full px-3 py-2 rounded-xl bg-night-elevated border border-night-border text-sm text-white">
+                        <button onclick="activityLogs.unshift({id:Date.now(),date:selectedDate,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),type:document.getElementById('aType').value||'Workout',calories:+document.getElementById('aCals').value||0});save();closeModal();render()" class="w-full py-2.5 rounded-xl bg-orange-500 text-white font-extrabold text-sm">Save Activity</button>
+                    </div>
+                </div>`;
+        }
+
+        function openFavManager() {
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-2xl p-5 w-full max-w-sm space-y-2.5 max-h-[80vh] overflow-y-auto">
+                        <div class="flex justify-between items-center"><h3 class="text-base font-extrabold text-slate-900 dark:text-white">Manage Favorites</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
+                        ${favorites.length ? favorites.map(f => `<div class="flex justify-between items-center p-2.5 rounded-xl bg-night-elevated"><div class="text-xs"><p class="font-bold text-white">${esc(f.name)}</p><p class="text-slate-400">${f.calories} kcal · ${f.protein}g P</p></div><button onclick="favorites=favorites.filter(x=>x.id!=='${f.id}');save();render();openFavManager()" class="text-rose-400 text-xs font-bold">Remove</button></div>`).join('') : '<p class="text-xs text-slate-400">No favorites saved yet.</p>'}
+                    </div>
+                </div>`;
+        }
+
+        function openSettings() {
+            document.getElementById('modalRoot').innerHTML = `
+                <div class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">
+                    <div class="bg-white dark:bg-night-card border border-night-border rounded-2xl p-5 w-full max-w-sm space-y-3">
+                        <div class="flex justify-between items-center"><h3 class="text-base font-extrabold text-slate-900 dark:text-white">Settings &amp; Export</h3><button onclick="closeModal()" class="text-slate-400">✕</button></div>
+                        <label class="flex justify-between items-center text-xs text-slate-300"><span>Weekly Calorie Bank</span><input id="sBank" type="checkbox" ${appSettings.weeklyBankEnabled?'checked':''} class="accent-emerald-500 w-4 h-4"></label>
+                        <label class="block text-xs text-slate-400">Shift-Worker Day Reset Hour<select id="sRo" class="w-full mt-1 px-3 py-2 rounded-xl bg-night-elevated border border-night-border text-white"><option value="0" ${appSettings.rolloverHour==0?'selected':''}>12 AM (Standard)</option><option value="4" ${appSettings.rolloverHour==4?'selected':''}>4 AM (Night Owl)</option><option value="6" ${appSettings.rolloverHour==6?'selected':''}>6 AM (Night Shift)</option></select></label>
+                        <label class="block text-xs text-slate-400">Water Goal (mL)<input id="sWat" type="number" value="${appSettings.waterGoalMl}" class="w-full mt-1 px-3 py-2 rounded-xl bg-night-elevated border border-night-border text-white"></label>
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <button onclick="exportCSV()" class="py-2 rounded-xl bg-night-elevated text-slate-200 text-xs font-bold">Export CSV</button>
+                            <button onclick="exportJSON()" class="py-2 rounded-xl bg-night-elevated text-slate-200 text-xs font-bold">Backup JSON</button>
+                        </div>
+                        <button onclick="appSettings.weeklyBankEnabled=document.getElementById('sBank').checked;appSettings.rolloverHour=+document.getElementById('sRo').value;appSettings.waterGoalMl=Math.max(500,+document.getElementById('sWat').value||2500);selectedDate=todayKey();save();closeModal();render();toast('Settings saved')" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Save Settings</button>
+                    </div>
+                </div>`;
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify({ mealLogs, activityLogs, waterByDate, weightLogs, favorites, profile, dailyGoal, appSettings }, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tracalorie-backup-${todayKey()}.json`; a.click();
+        }
+        function exportCSV() {
+            const rows = [['Date','Time','Meal','Calories','Protein','Carbs','Fat'], ...mealLogs.map(m => [m.date, m.time, `"${String(m.name).replace(/"/g,'""')}"`, m.calories, m.protein, m.carbs, m.fat])];
+            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tracalorie-logs-${todayKey()}.csv`; a.click();
+        }
+
+        // --- Meal Copy / Paste / Log ---
+        function quickLog(m) {
+            mealLogs.unshift({ id: Date.now() + Math.floor(Math.random()*999), date: selectedDate, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), name: m.name, calories: Math.round(+m.calories||0), protein: Math.round(+m.protein||0), carbs: Math.round(+m.carbs||0), fat: Math.round(+m.fat||0) });
+            save(); render(); toast(`Added ${m.name}`);
+        }
+        function copyMeal(id) {
+            const m = mealLogs.find(x => x.id === id); if (!m) return;
+            copiedMeal = { name: m.name, calories: m.calories, protein: m.protein, carbs: m.carbs, fat: m.fat };
+            render(); toast(`Copied "${m.name}"`);
+        }
+        function pasteMeal() { if (copiedMeal) quickLog(copiedMeal); }
+        function copyYesterday() {
+            const d = new Date(selectedDate + 'T12:00:00'); d.setDate(d.getDate() - 1);
+            const prev = mealLogs.filter(m => m.date === fmtKey(d));
+            if (!prev.length) return toast('No meals on previous day');
+            const clones = prev.map((m, i) => ({ ...m, id: Date.now() + i, date: selectedDate }));
+            mealLogs = [...clones, ...mealLogs]; save(); render(); toast(`Copied ${clones.length} meals from yesterday`);
+        }
+        function starMeal(id) {
+            const m = mealLogs.find(x => x.id === id); if (!m) return;
+            if (favorites.some(f => f.name.toLowerCase() === m.name.toLowerCase() && f.calories === m.calories)) return toast('Already in Favorites');
+            favorites.unshift({ id: 'fav_' + Date.now(), name: m.name, calories: m.calories, protein: m.protein, carbs: m.carbs, fat: m.fat });
+            save(); render(); toast('Saved to Favorites');
+        }
+        function delMeal(id) { mealLogs = mealLogs.filter(x => x.id !== id); save(); render(); }
+        function delAct(id) { activityLogs = activityLogs.filter(x => x.id !== id); save(); render(); }
+        function clearDay() { mealLogs = mealLogs.filter(x => x.date !== selectedDate); save(); render(); toast('Cleared day'); }
+
+        function calcBank(refStr) {
+            const ref = new Date(refStr + 'T12:00:00');
+            const dayIdx = (ref.getDay() + 6) % 7;
+            let bank = 0;
+            for (let i = 1; i <= dayIdx; i++) {
+                const d = new Date(ref); d.setDate(ref.getDate() - i);
+                const k = fmtKey(d);
+                const ms = mealLogs.filter(l => l.date === k);
+                if (!ms.length) continue;
+                const e = ms.reduce((s, l) => s + l.calories, 0);
+                const b = activityLogs.filter(a => a.date === k).reduce((s, a) => s + (a.calories || 0), 0);
+                bank += (dailyGoal + b) - e;
+            }
+            return Math.round(bank);
+        }
+
+        function getRemaining() {
+            const ms = mealLogs.filter(l => l.date === selectedDate);
+            const burned = activityLogs.filter(a => a.date === selectedDate).reduce((s, a) => s + (a.calories || 0), 0);
+            const eaten = ms.reduce((s, l) => s + l.calories, 0);
+            const prot = ms.reduce((s, l) => s + l.protein, 0);
+            return { remCals: Math.max(0, (dailyGoal + burned) - eaten), remProt: Math.max(0, (profile.proteinGoal || 165) - prot) };
+        }
+
+        function render() {
+            const tKey = todayKey();
+            const dSel = new Date(selectedDate + 'T12:00:00');
+            const dayIdx = (dSel.getDay() + 6) % 7;
+            const mon = new Date(dSel); mon.setDate(dSel.getDate() - dayIdx);
+            const days = ['M','T','W','T','F','S','S'];
+            document.getElementById('weekStrip').innerHTML = days.map((lbl, i) => {
+                const d = new Date(mon); d.setDate(mon.getDate() + i);
+                const k = fmtKey(d), isSel = k === selectedDate, isFut = k > tKey;
+                const hasData = mealLogs.some(m => m.date === k);
+                return `<button ${isFut?'disabled':''} onclick="selectedDate='${k}';render()" class="flex flex-col items-center py-1.5 rounded-xl text-xs transition ${isSel?'bg-emerald-500 text-slate-950 font-extrabold':'hover:bg-slate-100 dark:hover:bg-night-elevated text-slate-600 dark:text-slate-300'} ${isFut?'opacity-30':''}"><span class="text-[10px]">${lbl}</span><span class="font-bold">${d.getDate()}</span><span class="w-1 h-1 rounded-full mt-0.5 ${hasData?(isSel?'bg-slate-950':'bg-emerald-400'):'bg-transparent'}"></span></button>`;
+            }).join('');
+            document.getElementById('nextWeekBtn').disabled = fmtKey(new Date(mon.getTime() + 7*86400000)) > tKey;
+            document.getElementById('weekTitle').textContent = selectedDate === tKey ? 'Today' : dSel.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+            const ro = parseInt(appSettings.rolloverHour, 10) || 0;
+            const sb = document.getElementById('shiftBadge');
+            if (ro > 0) { sb.textContent = `Reset ${ro}am`; sb.classList.remove('hidden'); } else { sb.classList.add('hidden'); }
+
+            const streak = calcStreak();
+            const stEl = document.getElementById('streakBadge');
+            if (streak >= 1) { stEl.textContent = `🔥 ${streak}d`; stEl.classList.remove('hidden'); } else { stEl.classList.add('hidden'); }
+
+            const dayMeals = mealLogs.filter(m => m.date === selectedDate);
+            const dayActs = activityLogs.filter(a => a.date === selectedDate);
+            const eaten = dayMeals.reduce((s, m) => s + m.calories, 0);
+            const burned = dayActs.reduce((s, a) => s + (a.calories || 0), 0);
+            const p = dayMeals.reduce((s, m) => s + m.protein, 0), c = dayMeals.reduce((s, m) => s + m.carbs, 0), f = dayMeals.reduce((s, m) => s + m.fat, 0);
+
+            document.getElementById('summaryHeading').textContent = selectedDate === tKey ? "Today's Summary" : `${dSel.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})} Summary`;
+            document.getElementById('eatenVal').textContent = eaten.toLocaleString();
+            document.getElementById('goalVal').textContent = `${dailyGoal.toLocaleString()} kcal`;
+            document.getElementById('burnedVal').textContent = `+${burned.toLocaleString()} kcal`;
+            document.getElementById('actSub').textContent = `${burned.toLocaleString()} kcal burned`;
+
+            const bank = calcBank(selectedDate);
+            document.getElementById('bankRow').classList.toggle('hidden', !appSettings.weeklyBankEnabled);
+            document.getElementById('bankVal').textContent = `${bank>0?'+':''}${bank.toLocaleString()} kcal`;
+
+            const budget = dailyGoal + burned, left = budget - eaten, ring = document.getElementById('ringCircle');
+            if (left >= 0) {
+                ring.setAttribute('stroke', '#10b981');
+                ring.style.strokeDashoffset = String(RING_C * (1 - Math.min(1, left / Math.max(budget, 1))));
+                document.getElementById('ringLeftVal').textContent = left.toLocaleString();
+                document.getElementById('ringLeftVal').className = 'text-[22px] font-extrabold text-slate-900 dark:text-white leading-none tabular-nums';
+                document.getElementById('ringLeftLabel').textContent = 'Cal left';
+            } else {
+                ring.setAttribute('stroke', '#f43f5e'); ring.style.strokeDashoffset = '0';
+                document.getElementById('ringLeftVal').textContent = Math.abs(left).toLocaleString();
+                document.getElementById('ringLeftVal').className = 'text-[22px] font-extrabold text-rose-500 leading-none tabular-nums';
+                document.getElementById('ringLeftLabel').textContent = 'Cal over';
+            }
+
+            const pG = profile.proteinGoal || 165, cG = profile.carbsGoal || 220, fG = profile.fatGoal || 61;
+            document.getElementById('pVal').textContent = p; document.getElementById('pGoal').textContent = pG;
+            document.getElementById('cVal').textContent = c; document.getElementById('cGoal').textContent = cG;
+            document.getElementById('fVal').textContent = f; document.getElementById('fGoal').textContent = fG;
+            document.getElementById('pBar').style.width = `${Math.min(100,(p/pG)*100)}%`;
+            document.getElementById('cBar').style.width = `${Math.min(100,(c/cG)*100)}%`;
+            document.getElementById('fBar').style.width = `${Math.min(100,(f/fG)*100)}%`;
+
+            const w = waterByDate[selectedDate] || 0, wG = appSettings.waterGoalMl || 2500;
+            document.getElementById('waterText').textContent = `${w.toLocaleString()} / ${wG.toLocaleString()} mL`;
+            document.getElementById('waterBar').style.width = `${Math.min(100,(w/wG)*100)}%`;
+
+            const tdee = calcTdee(profile.weight, profile.height, profile.age, profile.sex || 'male', profile.activity);
+            document.getElementById('weightText').textContent = `${profile.weight} → ${profile.goalWeight} kg`;
+            document.getElementById('weightEta').textContent = computeEta(profile.weight, profile.goalWeight, Math.max(0, tdee - dailyGoal));
+            const span = Math.abs((profile.startWeight || profile.weight) - profile.goalWeight);
+            const moved = (profile.startWeight || profile.weight) - profile.weight;
+            document.getElementById('weightBar').style.width = `${span>0.1?Math.max(0,Math.min(100,(moved/span)*100)):0}%`;
+
+            document.getElementById('coachSub').textContent = `${Math.max(0,left).toLocaleString()} kcal & ${Math.max(0,pG-p)}g P left — AI suggests 3 meals`;
+
+            document.getElementById('actList').innerHTML = dayActs.map(a => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl ${a.source==='health_bridge'?'bg-emerald-500/10 border border-emerald-500/25':'bg-orange-500/10 border border-orange-500/25'}">
+                    <div class="text-xs font-bold text-slate-800 dark:text-white">${esc(a.type)} <span class="text-slate-400 font-medium">${a.steps?`· ${a.steps.toLocaleString()} steps`:''}</span></div>
+                    <div class="flex items-center gap-2"><span class="text-xs font-extrabold text-orange-500">+${a.calories} kcal</span><button onclick="delAct(${a.id})" class="text-slate-400 hover:text-rose-400 text-xs">✕</button></div>
+                </div>`).join('');
+
+            document.getElementById('favList').innerHTML = favorites.map(fav => `
+                <button onclick='quickLog(${JSON.stringify({name:fav.name,calories:fav.calories,protein:fav.protein,carbs:fav.carbs,fat:fav.fat}).replace(/'/g,"&#39;")})' class="shrink-0 text-left px-3 py-2 rounded-xl bg-slate-50 dark:bg-night-elevated border border-slate-200 dark:border-night-border hover:border-emerald-500/40 active:scale-95 transition">
+                    <p class="text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap">${esc(fav.name)}</p>
+                    <p class="text-[10px] font-semibold text-emerald-500">${fav.calories} kcal · ${fav.protein}g P</p>
+                </button>`).join('');
+
+            document.getElementById('pasteBtn').classList.toggle('hidden', !copiedMeal);
+            if (copiedMeal) document.getElementById('pasteBtn').textContent = `Paste "${copiedMeal.name.slice(0,12)}"`;
+            const yd = new Date(selectedDate + 'T12:00:00'); yd.setDate(yd.getDate() - 1);
+            document.getElementById('copyYestBtn').classList.toggle('hidden', !(dayMeals.length === 0 && mealLogs.some(m => m.date === fmtKey(yd))));
+            document.getElementById('clearDayBtn').classList.toggle('hidden', dayMeals.length === 0);
+
+            document.getElementById('logList').innerHTML = dayMeals.length === 0
+                ? `<div class="bg-white dark:bg-night-card rounded-2xl p-6 text-center border border-slate-200/80 dark:border-night-border text-xs text-slate-400">No meals logged for this day yet.</div>`
+                : dayMeals.map(m => `
+                    <div class="bg-white dark:bg-night-card rounded-2xl p-3.5 border border-slate-200/80 dark:border-night-border flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-bold text-slate-900 dark:text-white truncate">${esc(m.name)} <span class="text-[11px] font-medium text-slate-400 ml-1">${m.time}</span></p>
+                            <p class="text-xs text-slate-400 mt-0.5"><span class="text-emerald-500 font-semibold">${m.protein}g P</span> · <span class="text-sky-500 font-semibold">${m.carbs}g C</span> · <span class="text-amber-500 font-semibold">${m.fat}g F</span></p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mr-1">${m.calories}</span>
+                            <button onclick="copyMeal(${m.id})" class="p-1 text-slate-400 hover:text-sky-400 text-xs" title="Copy meal">⧉</button>
+                            <button onclick="starMeal(${m.id})" class="p-1 text-slate-400 hover:text-amber-400 text-sm" title="Save to Favorites">★</button>
+                            <button onclick="delMeal(${m.id})" class="p-1 text-slate-400 hover:text-rose-400 text-xs" title="Delete">✕</button>
+                        </div>
+                    </div>`).join('');
+
+            // 7-Day bars
+            const bars = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(tKey + 'T12:00:00'); d.setDate(d.getDate() - i);
+                const k = fmtKey(d);
+                bars.push({ k, lbl: d.toLocaleDateString('en-AU',{weekday:'narrow'}), c: mealLogs.filter(m=>m.date===k).reduce((s,m)=>s+m.calories,0) });
+            }
+            const logged = bars.filter(b => b.c > 0);
+            document.getElementById('weekAvg').textContent = logged.length ? `${Math.round(logged.reduce((s,b)=>s+b.c,0)/logged.length).toLocaleString()} kcal / day` : '-- kcal / day';
+            const max = Math.max(dailyGoal, ...bars.map(b => b.c), 1);
+            document.getElementById('weekBars').innerHTML = bars.map(b => `
+                <button onclick="selectedDate='${b.k}';render()" class="flex flex-col items-center gap-1 h-full justify-end">
+                    <div class="w-full rounded-md ${b.c===0?'bg-slate-100 dark:bg-slate-800':(b.c>dailyGoal?'bg-rose-400':'bg-emerald-500')}" style="height:${b.c>0?Math.max(12,Math.round((b.c/max)*100)):8}%"></div>
+                    <span class="text-[10px] font-bold ${b.k===selectedDate?'text-emerald-400':'text-slate-400'}">${b.lbl}</span>
+                </button>`).join('');
+        }
+
+        render();
+        checkProxyHealth();
+    </script>
+</body>
+</html>
